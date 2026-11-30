@@ -81,5 +81,4 @@
 }
 #tn-backdrop::after{content:'';position:absolute;inset:0;background:rgba(255,255,255,.30)}
 
-/* 팝업이 떠 있는 동안 상단바를 감추던 게임(Anagram·Ice Cream)의 규칙을 그대로 잇는다 */
-body.modal-open #top-nav-bar{visibility:hidden}
+/* 팝업(정답·오답 등)이 떠 있어도 상단 버튼(홈·이전·소리 등)은 계속 보이게 둔다 */
