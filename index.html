@@ -3002,16 +3002,49 @@
   }
 
   // 발음 듣기 버튼: 재생 중에는 버튼에 표시를 남기고, 끝나면 원래대로 되돌린다
+  // 읽기가 끝나면(또는 끊기면) 풀리는 약속을 돌려준다 — 결과 창이 발음이 끝날 때까지 기다리는 데 쓴다
   function playWordAudio(word, btn) {
-    if (!word) return;
-    // 같은 버튼을 빨리 두 번 누르면 앞 재생이 끝나면서 표시를 지워 버린다 → 마지막으로 누른 재생만 표시를 지운다
-    const ticket = {};
-    if (btn) { btn.classList.add('playing'); btn._voiceTicket = ticket; }
-    const done = () => { if (btn && btn._voiceTicket === ticket) btn.classList.remove('playing'); };
-    const src = voiceSrc(word);
-    if (!src) { speakVoice(word).then(done); return; }
-    // 녹음 파일을 받지 못하면(인터넷이 끊기는 등) 기기 음성으로라도 읽는다
-    playVoice(src).then(ok => { if (ok === false) speakVoice(word).then(done); else done(); });
+    if (!word) return Promise.resolve();
+    return new Promise(resolve => {
+      // 같은 버튼을 빨리 두 번 누르면 앞 재생이 끝나면서 표시를 지워 버린다 → 마지막으로 누른 재생만 표시를 지운다
+      const ticket = {};
+      if (btn) { btn.classList.add('playing'); btn._voiceTicket = ticket; }
+      const done = () => { if (btn && btn._voiceTicket === ticket) btn.classList.remove('playing'); resolve(); };
+      const src = voiceSrc(word);
+      if (!src) { speakVoice(word).then(done); return; }
+      // 녹음 파일을 받지 못하면(인터넷이 끊기는 등) 기기 음성으로라도 읽는다
+      playVoice(src).then(ok => { if (ok === false) speakVoice(word).then(done); else done(); });
+    });
+  }
+
+  /* 결과 창의 단어 발음이 끝나기 전에는 [다음]·✕·바깥 클릭·Esc 로 넘어갈 수 없게 막는다 (학습 효과).
+     [다음] 이 꺼져 있으면 dismissAction 도 닫기를 막으므로, [다음] 만 잠그면 된다.
+     소리가 안 나오는 기기에서 멈춰 버리지 않도록 VOICE_LOCK_MAX 가 지나면 풀어 준다 */
+  const VOICE_LOCK_MAX = 10000;   // ▼ 밀리초
+  let resultVoiceLock = false, voiceLockTimer = null;
+  function lockResultVoice() {
+    resultVoiceLock = true;
+    clearTimeout(voiceLockTimer);
+    voiceLockTimer = setTimeout(unlockResultVoice, VOICE_LOCK_MAX);
+  }
+  // 잠긴 동안은 [다음] 을 끈다. 오답이라 아직 철자를 치는 중이면(숨겨져 있으면) 건드리지 않는다
+  function applyVoiceLockToNext() {
+    const nextBtn = document.getElementById('btn-next');
+    if (!resultVoiceLock || nextBtn.style.display === 'none') return;
+    nextBtn.disabled = true;
+    nextBtn.classList.remove('active');
+    syncResultX();
+  }
+  function unlockResultVoice() {
+    clearTimeout(voiceLockTimer);
+    if (!resultVoiceLock) return;
+    resultVoiceLock = false;
+    const nextBtn = document.getElementById('btn-next');
+    if (nextBtn.style.display !== 'none') {
+      nextBtn.disabled = false;
+      nextBtn.classList.add('active');
+    }
+    syncResultX();
   }
 
   // ========== 초기화 ==========
@@ -3989,6 +4022,18 @@
     syncResultX();   // 지금 닫아도 되는 상태인지에 따라 ✕ 를 보이거나 감춘다
     document.getElementById('result-modal').style.display = 'flex';
 
+    /* 맞든 틀리든 단어 발음을 저절로 한 번 들려준다 (아이들이 듣기 버튼을 따로 누르지 않아서).
+       오답일 때는 철자를 따라 쓰면서 들을 수 있다.
+       효과음과 너무 겹치지 않게 조금 뒤에 읽고, 끝까지 나오기 전에는 넘어갈 수 없다.
+       더 듣고 싶으면 듣기 버튼을 누르면 된다 */
+    lockResultVoice();
+    applyVoiceLockToNext();
+    const word = currentWordObj.word;
+    laterInGame(() => {
+      if (document.getElementById('result-modal').style.display !== 'flex') { unlockResultVoice(); return; }
+      playWordAudio(word, audioBtn).then(unlockResultVoice);
+    }, 1200);
+
     // 커서 넣기는 팝업을 띄운 '다음에' 해야 한다 (focusSpellInput 이 한 박자 뒤에 넣는다).
     // display:none 인 동안 focus() 를 부르면 아무 일도 일어나지 않아서,
     // 예전에는 입력칸을 마우스로 눌러야 타이핑이 됐다.
@@ -4020,6 +4065,7 @@
       }
       document.getElementById('spell-msg').innerText = '';
       syncResultX();   // 철자를 다 쳤으니 이제 ✕ 로도 닫을 수 있다
+      applyVoiceLockToNext();   // 단, 발음이 아직 나오는 중이면 끝날 때까지 [다음] 을 잠가 둔다
     } else {
       // 틀렸을 때 : 경고창 대신 입력칸 아래에 안내를 띄우고 입력칸을 흔든다
       document.getElementById('spell-msg').innerText = '철자를 다시 확인해보세요!';
@@ -4037,6 +4083,7 @@
   });
 
   function nextRound() {
+    if (resultVoiceLock) return;   // 발음이 끝나기 전에는 넘어가지 않는다
     stopSpokenAudio();   // 발음을 듣던 중에 넘어가도 소리가 이어지지 않게 한다
     document.getElementById('result-modal').style.display = 'none';
     if (currentRound < wordsList.length - 1) {
