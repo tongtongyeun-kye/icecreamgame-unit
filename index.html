@@ -3089,10 +3089,32 @@
   // 인트로 음악이 나오는 화면들 (인트로 · 학년 · 단원 선택. 게임 화면으로 넘어가면 배경음악으로 바뀐다)
   const INTRO_MUSIC_SCREENS = ['intro-screen', 'category-screen', 'word-screen'];
 
+  /* 화면이 바뀌면 열려 있던 팝업(도움말·정답/오답·타이핑 연습)을 모두 닫고, 거기에 묶인
+     상태(철자 입력·포커스)도 비운다. leave-modal 은 '나가기' 확인창이라 건드리지 않는다
+     (confirmLeave 가 직접 닫는다). hideAllScreens 는 .screen 만 숨겨서, 예전에는 팝업이
+     인트로 위에 그대로 남고 그 [다음] 을 누르면 숨은 게임이 진행됐다. */
+  function closeAllPopups() {
+    closeHelp();       // 발음 끊기 + help-modal 닫기
+    closePractice();   // 발음 끊기 + 연습 상태 비우기 + practice-modal 닫기
+    document.getElementById('result-modal').style.display = 'none';
+    const wi = document.getElementById('word-input');
+    if (wi) { wi.value = ''; wi.classList.remove('shake'); wi.blur(); }
+    const pi = document.getElementById('practice-input');
+    if (pi) { pi.value = ''; pi.classList.remove('shake'); pi.blur(); }
+    document.getElementById('spell-msg').innerText = '';
+    document.querySelectorAll('.modal-overlay').forEach(m => {
+      if (m.id !== 'leave-modal') m.style.display = 'none';   // 혹시 남은 팝업까지 안전하게
+    });
+    const ae = document.activeElement;
+    if (ae && ae !== document.body && ae.closest && ae.closest('.modal-overlay') && ae.blur) ae.blur();
+    syncTopNavVisibility();   // body.modal-open 을 바로 맞춘다
+  }
+
   function rawShowScreen(id) {
     clearGameTimers();   // 이전 화면에서 예약된 팝업·힌트 지우기 등을 취소한다
     clearEffects();      // 이전 화면에 흩날리던 콘페티·물방울을 남기지 않는다
     stopSpokenAudio();   // 나가는 화면에서 나던 단어 발음·결과음을 끊는다
+    closeAllPopups();    // 열려 있던 팝업과 거기 묶인 상태를 닫는다
     hideAllScreens();
     document.getElementById(id).style.display = 'flex';
     currentScreenId = id;
@@ -3924,7 +3946,8 @@
       answerEl.innerText = currentWordObj.word;   // 원래 표기 그대로 (Korea, P.E. ...)
       inputEl.classList.remove('show');
       confirmBtn.style.display = 'none';
-      
+      nextBtn.style.display = 'block';   // 앞 문제가 오답이었다면 숨겨 둔 [다음] 을 되살린다
+
       // 컨페티 효과 실행
       createConfetti();
       playRoundSound(true);   // 성공.mp3
