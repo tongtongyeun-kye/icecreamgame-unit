@@ -116,7 +116,7 @@
 
     /* '가로로 돌려 주세요' 안내가 떠 있는 동안에는 상단바를 감춘다.
        상단바의 z-index(2147483000)가 안내창(100000)보다 훨씬 높아 그냥 두면 안내창 위로 떠오른다.
-       팝업이 열렸을 때 쓰는 topnav.css 의 body.modal-open 규칙과 같은 방식이다 */
+       (팝업이 열렸을 때는 감추지 않는다 — syncTopNavVisibility 참고) */
     body.rotate-open #top-nav-bar { visibility: hidden; }
 
     /* 화면의 글자는 읽을 거리가 아니라 놀잇감이라, 끌었을 때 파랗게 잡히지 않게 한다.
@@ -3140,7 +3140,7 @@
     });
     const ae = document.activeElement;
     if (ae && ae !== document.body && ae.closest && ae.closest('.modal-overlay') && ae.blur) ae.blur();
-    syncTopNavVisibility();   // body.modal-open 을 바로 맞춘다
+    syncTopNavVisibility();   // 상단 버튼의 흐림 상태를 바로 맞춘다
   }
 
   function rawShowScreen(id) {
@@ -3250,12 +3250,28 @@
     new MutationObserver(syncNavButtons).observe(el, { attributes: true, attributeFilter: ['style', 'class'] });
   });
 
-  // 팝업(How to Play / 정답·오답)이 열려 있는 동안에는 상단 네비게이션을 감춘다
-  function syncTopNavVisibility() {
-    const open = Array.from(document.querySelectorAll('.modal-overlay'))
+  /* 팝업이 열려도 상단 버튼은 그대로 보인다.
+     화면을 옮기거나 다른 팝업을 여는 네 개는 팝업이 겹치지 않게 흐리게 하고 눌리지 않게 한다.
+     효과음·배경음악·전체화면은 팝업 중에도 쓸 수 있다.
+     흐린 막은 topnav.js 가 aria-disabled 를 보고 그린다 */
+  const NAV_LOCK_IDS = ['nav-home-btn', 'nav-back-btn', 'nav-forward-btn', 'nav-htp-btn'];
+  function anyModalOpen() {
+    return Array.from(document.querySelectorAll('.modal-overlay'))
       .some(m => m.style.display && m.style.display !== 'none');
-    document.body.classList.toggle('modal-open', open);
   }
+  function syncTopNavVisibility() {
+    const open = anyModalOpen();
+    NAV_LOCK_IDS.forEach(id => {
+      const b = document.getElementById(id);
+      if (!b) return;
+      if (open) b.setAttribute('aria-disabled', 'true'); else b.removeAttribute('aria-disabled');
+    });
+  }
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest && e.target.closest('#top-nav-bar button');
+    if (!b || !NAV_LOCK_IDS.includes(b.id) || !anyModalOpen()) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+  }, true);
   document.querySelectorAll('.modal-overlay').forEach(m => {
     new MutationObserver(syncTopNavVisibility).observe(m, { attributes: true, attributeFilter: ['style'] });
   });
