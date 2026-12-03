@@ -949,30 +949,31 @@
        141.7 / (12 × 0.62) = 19.0px 까지 가능하다. 여유를 두고 18px 로 잡았다. */
     .result-strip {
       width: 100%;
-      min-height: 73px;
+      min-height: 79px;
       flex-shrink: 0;
       background: linear-gradient(180deg, #FFFDF7, var(--kit-cream));
       border: 3px solid var(--cream-dk);
       border-radius: 20px;
-      padding: 3px 9px;
+      /* 위아래 여백 0 · 줄 간격 3px : 높이 33.4px 칸 두 줄(69.8px)이 안쪽 73px 에 들어간다 */
+      padding: 0 9px;
       display: flex;
       flex-wrap: wrap;
       align-content: center;
       /* 칸이 늘어날 때마다 앞의 단어들이 밀려나지 않도록 왼쪽부터 차곡차곡 채운다 */
       justify-content: flex-start;
-      gap: 5px;
+      gap: 3px 5px;
       box-shadow: inset 0 2px 0 rgba(255, 255, 255, .9);
     }
 
     .result-chip {
       display: inline-flex;
       align-items: center;
-      padding: 1px 9px;
+      padding: 3.9px 9px;   /* 칸 높이 27.6 → 30.4 → 33.4px (10% 씩 두 번 늘림) */
       border-radius: 999px;
       border: 2px solid;
       font-family: var(--font-display);
       font-size: 18px;
-      /* 두 줄이 73px 안에 들어가도록 줄 간격을 좁힌다.
+      /* 두 줄이 79px 안에 들어가도록 줄 간격을 좁힌다.
          1.2 아래로 내리면 photographer 의 p·g 꼬리가 테두리에 닿는다 */
       line-height: 1.2;
       white-space: nowrap;
