@@ -2655,9 +2655,9 @@
   // 효과음은 sfx.js 가 튼다 (아이패드에서 소리가 났다 안 났다 하던 문제 — sfx.js 첫머리 참고).
   // 이름은 <audio> 의 id 를 그대로 쓴다
   GameSfx.add('correct-sound', 'correct-sound');
-  GameSfx.add('wrong-sound', 'wrong-sound');
+  GameSfx.add('wrong-sound', 'wrong-sound', { volume: 0.5 });   // 틀림 소리가 단어 발음보다 크지 않게
   GameSfx.add('round-success-sound', 'round-success-sound');
-  GameSfx.add('round-fail-sound', 'round-fail-sound');
+  GameSfx.add('round-fail-sound', 'round-fail-sound', { volume: 0.5 });   // 실패 소리도 단어 발음보다 작게
   GameSfx.add('hint-sound', 'hint-sound');
 
   function playCorrectSound() {
