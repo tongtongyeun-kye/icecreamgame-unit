@@ -2643,6 +2643,38 @@
     gameTimers = [];
   }
 
+  /* ── 멈춤 이유 목록과 대기 작업 (규칙 2·3·4) ──
+     이 게임에는 흐르는 시간이 없고, 멈추는 것은 '게임이 스스로 띄우는 팝업'과 '자동 발음'이다.
+     다른 팝업이 떠 있는 동안에는 그것들이 끼어들지 않고 기다렸다가, 팝업이 모두 닫히면 이어서 실행된다.
+     팝업이 열리고 닫히는 것은 syncPopupPause 가 지켜보고 'popup' 이유를 켜고 끈다 */
+  const pauseReasons = new Set();
+  let waitingJobs = [];
+  function pauseFor(reason) { pauseReasons.add(reason); }
+  function resumeFor(reason) {
+    if (!pauseReasons.delete(reason)) return;
+    if (pauseReasons.size === 0) {
+      const jobs = waitingJobs; waitingJobs = [];
+      jobs.forEach(job => job());
+    }
+  }
+  function popupIsOpen() {
+    return Array.from(document.querySelectorAll('.modal-overlay'))
+      .some(m => m.style.display && m.style.display !== 'none');
+  }
+  function whenRunning(fn) {
+    if (pauseReasons.size === 0 && !popupIsOpen()) fn(); else waitingJobs.push(fn);
+  }
+  function syncPopupPause() { if (popupIsOpen()) pauseFor('popup'); else resumeFor('popup'); }
+  // 화면이 바뀌는 모든 길(홈·뒤로·나가기·다시 시작)의 맨 앞 (rawShowScreen 이 부른다)
+  function cleanUpBeforeLeave() {
+    clearGameTimers();   // 이전 화면에서 예약된 팝업·힌트 지우기 등을 취소한다
+    clearEffects();      // 이전 화면에 흩날리던 콘페티·물방울을 남기지 않는다
+    stopSpokenAudio();   // 나가는 화면에서 나던 단어 발음·결과음을 끊는다
+    closeAllPopups();    // 열려 있던 팝업과 거기 묶인 상태를 닫는다
+    pauseReasons.clear(); waitingJobs = [];
+    unlockResultVoice();
+  }
+
   // ========== 효과음 on/off ==========
   let sfxMuted = false;   // 초기 상태: 효과음 켜짐 (배경음악과 별개로 켜고 끔)
 
@@ -3091,6 +3123,7 @@
   /* 인트로에서 열면  : 아래에 [닫기] [Game Start] 두 버튼
      게임 중 ❓ 로 열면 : 아래 버튼 없이 오른쪽 위 ✕ 하나 */
   function openHelp() {
+    if (popupIsOpen()) return;   // 팝업은 한 번에 하나
     const atIntro = currentScreenId === 'intro-screen';
     document.getElementById('help-buttons').style.display = atIntro ? 'flex' : 'none';
     // ✕ 는 어느 경우에나 보여 준다 (모든 팝업에 닫기 버튼이 하나씩 있도록)
@@ -3148,10 +3181,7 @@
   }
 
   function rawShowScreen(id) {
-    clearGameTimers();   // 이전 화면에서 예약된 팝업·힌트 지우기 등을 취소한다
-    clearEffects();      // 이전 화면에 흩날리던 콘페티·물방울을 남기지 않는다
-    stopSpokenAudio();   // 나가는 화면에서 나던 단어 발음·결과음을 끊는다
-    closeAllPopups();    // 열려 있던 팝업과 거기 묶인 상태를 닫는다
+    cleanUpBeforeLeave();   // 예약된 작업·발음·떠 있는 팝업·멈춤 이유를 모두 정리한다
     hideAllScreens();
     document.getElementById(id).style.display = 'flex';
     currentScreenId = id;
@@ -3277,7 +3307,7 @@
     e.preventDefault(); e.stopImmediatePropagation();
   }, true);
   document.querySelectorAll('.modal-overlay').forEach(m => {
-    new MutationObserver(syncTopNavVisibility).observe(m, { attributes: true, attributeFilter: ['style'] });
+    new MutationObserver(() => { syncTopNavVisibility(); syncPopupPause(); }).observe(m, { attributes: true, attributeFilter: ['style'] });
   });
 
   // [Game Start] : 단원 주소로 들어왔으면 바로 게임, 아니면 학년 선택으로
@@ -3526,6 +3556,8 @@
   document.addEventListener('click', (e) => {
     if (!openModalEls().length) return;
     const t = e.target;
+    // 상단바(흐려진 ▶ 포함)를 누른 것은 '바깥 클릭'이 아니다 — 팝업 중에는 아무 일도 없어야 한다
+    if (t.closest && t.closest('#top-nav-bar')) return;
     if (t.closest && (t.closest('.modal-content') ||
         t.closest('button, a, input, select, textarea, label'))) return;
     dismissTopModal();
@@ -3941,7 +3973,8 @@
     if (!isWin) wrongWords.push(currentWordObj);
     updateGameProgress(currentRound + 1);        // 이 문제까지 센 값으로 막대를 먼저 채운다
     addResultChip(currentWordObj.word, isWin);   // 화면 아래 결과 띠도 같은 때에 한 칸 늘린다
-    laterInGame(() => showResultModal(isWin), RESULT_DELAY);
+    // 그 사이 다른 팝업(나가기 확인·도움말)이 떠 있으면 겹치지 않게 그것이 닫힐 때까지 기다린다
+    laterInGame(() => whenRunning(() => showResultModal(isWin)), RESULT_DELAY);
   }
 
   // ========== 승리 ==========
@@ -4049,10 +4082,10 @@
     lockResultVoice();
     applyVoiceLockToNext();
     const word = currentWordObj.word;
-    laterInGame(() => {
+    laterInGame(() => whenRunning(() => {
       if (document.getElementById('result-modal').style.display !== 'flex') { unlockResultVoice(); return; }
       playWordAudio(word, audioBtn).then(unlockResultVoice);
-    }, 1200);
+    }), 1200);
 
     // 커서 넣기는 팝업을 띄운 '다음에' 해야 한다 (focusSpellInput 이 한 박자 뒤에 넣는다).
     // display:none 인 동안 focus() 를 부르면 아무 일도 일어나지 않아서,
