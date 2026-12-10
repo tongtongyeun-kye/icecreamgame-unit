@@ -3289,10 +3289,7 @@
      효과음·배경음악·전체화면은 팝업 중에도 쓸 수 있다.
      흐린 막은 topnav.js 가 aria-disabled 를 보고 그린다 */
   const NAV_LOCK_IDS = ['nav-home-btn', 'nav-back-btn', 'nav-forward-btn', 'nav-htp-btn'];
-  function anyModalOpen() {
-    return Array.from(document.querySelectorAll('.modal-overlay'))
-      .some(m => m.style.display && m.style.display !== 'none');
-  }
+  function anyModalOpen() { return popupIsOpen(); }   // 팝업 판단은 popupIsOpen 한 곳에서
   function syncTopNavVisibility() {
     const open = anyModalOpen();
     NAV_LOCK_IDS.forEach(id => {
