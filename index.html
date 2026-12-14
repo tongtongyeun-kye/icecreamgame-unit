@@ -4082,10 +4082,11 @@
     lockResultVoice();
     applyVoiceLockToNext();
     const word = currentWordObj.word;
-    laterInGame(() => whenRunning(() => {
+    // showResultModal 은 이미 다른 팝업이 없을 때만 불리므로, 결과 팝업이 떠 있으면 바로 읽는다
+    laterInGame(() => {
       if (document.getElementById('result-modal').style.display !== 'flex') { unlockResultVoice(); return; }
       playWordAudio(word, audioBtn).then(unlockResultVoice);
-    }), 1200);
+    }, 1200);
 
     // 커서 넣기는 팝업을 띄운 '다음에' 해야 한다 (focusSpellInput 이 한 박자 뒤에 넣는다).
     // display:none 인 동안 focus() 를 부르면 아무 일도 일어나지 않아서,
