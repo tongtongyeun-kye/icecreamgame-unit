@@ -3086,7 +3086,7 @@
   // ========== 초기화 ==========
   window.onload = () => {
     document.getElementById('bg-music').volume = 0.15;   // 게임 화면 배경음악 (25% -> 15%, 단어 발음이 잘 들리도록)
-    document.getElementById('intro-music').volume = 0.3;
+    document.getElementById('intro-music').volume = 0.4;   // 인트로 배경음은 7개 게임 모두 0.4 로 맞춘다
     // 인트로에 지금 단원 이름을 보여 준다 (주소에 단원이 없으면 감춘다)
     document.querySelectorAll('[data-unit-label]').forEach(el => {
       el.textContent = UNIT.label();
@@ -4079,12 +4079,8 @@
     lockResultVoice();
     applyVoiceLockToNext();
     const word = currentWordObj.word;
-<<<<<<< HEAD
-    // showResultModal 은 이미 다른 팝업이 없을 때만 불리므로, 결과 팝업이 떠 있으면 바로 읽는다
-=======
     // whenRunning 으로 감싸지 않는다 — 결과 팝업 자신이 떠 있어서 발음이 팝업이 닫힐 때까지 밀려
     // 아예 나오지 않았다 (10초 뒤 잠김만 풀림). 이 팝업이 떠 있는 동안 다른 팝업은 열 수 없다
->>>>>>> 3f52f293f9fc33e6b4ff7ba86ccc5c22ed09b16c
     laterInGame(() => {
       if (document.getElementById('result-modal').style.display !== 'flex') { unlockResultVoice(); return; }
       playWordAudio(word, audioBtn).then(unlockResultVoice);
